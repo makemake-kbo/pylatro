@@ -30,8 +30,14 @@ cache/
 # Proprietary vendor code (never commit)
 vendor/balatro_lua/
 
-# Local ablation experiment output (checkpoints, logs, results)
-ablations/
+# Local ablation experiments: only code, launch arguments and the guide are tracked;
+# checkpoints, datasets, logs and results stay local.
+ablations/**
+!ablations/**/
+!ablations/README.md
+!ablations/**/*.py
+!ablations/**/*.sh
+!ablations/v*/run_*/args.json
 
 # Retained experiment evidence and demonstration data (registries stay visible).
 archives/**/*.tar.gz

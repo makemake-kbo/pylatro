@@ -13,8 +13,10 @@ agent or engine. Keep it free of imports and runtime initialization.
 # v17 adds discard candidates that keep a draw plan, with the redraw's completion odds.
 # v18 replaces them with discard intents: the policy picks a plan and a count, code the cards.
 # v20 adds per-card Joker round targets (Mail-In rank, Idol card, Ancient/Castle suit) as a bitmask.
-TOKENIZER_VERSION = 20
-TOKENIZER_SEMANTICS = "v20_round_targets"
+# v21 adds the upcoming/Boss target and headroom scalars and the enhancement of offered playing cards, hides
+# face-down cards and the draw order, and lets the policy pick the hand cards of a claimed pack consumable.
+TOKENIZER_VERSION = 21
+TOKENIZER_SEMANTICS = "v21_upcoming_and_hidden"
 
 # Historical semantics retained only for the explicit actor-transfer path.
 ACTOR_TRANSFER_SCHEMAS = {
@@ -25,5 +27,6 @@ ACTOR_TRANSFER_SCHEMAS = {
     15: "v15_exact_play_scores",
     16: "v16_padded_play_candidates",
     17: "v17_plan_discards",
+    20: "v20_round_targets",
     TOKENIZER_VERSION: TOKENIZER_SEMANTICS,
 }

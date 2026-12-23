@@ -5,12 +5,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+from zlib import crc32
 
 import cython
 import numpy as np
 
 if TYPE_CHECKING:
-    from pylatro.models import ConsumableInstance, JokerInstance, RunState, ShopCard
+    from pylatro.models import ConsumableInstance, JokerInstance, PlayingCard, RunState, ShopCard
 
     from .history import PlayHistoryTracker
 
@@ -44,6 +45,7 @@ from .constants import (
     SHOP_START,
     STAKE_SCALAR_INDEX,
     TOKEN_DIM,
+    UPCOMING_SCALAR_START,
     VOUCHER_MAX,
     VOUCHER_START,
     SubPhase,
@@ -52,8 +54,10 @@ from .constants import (
 from .discard_plans import discard_intents
 from .hand_candidates import HAND_NAME_TO_ID, HandCandidate, generate_hand_candidates
 from .joker_features import JOKER_FEATURE_START, encode_joker_features
-from .play_score import exact_play_candidates
+from .masks import pending_pack_consumable
+from .play_score import exact_play_candidates, visible_state
 from .strategy_context import compute_suit_target_utilities
+from .upcoming import upcoming_features
 from .vocab import DECK_TO_ID, EDITION_TO_ID, RANK_TO_ID, SEAL_TO_ID, SUIT_TO_ID, Vocab
 
 
@@ -179,6 +183,12 @@ def sign_log(x: float) -> float:
     return -math.log1p(-x)
 
 
+def _card_identity_hash(card: PlayingCard) -> int:
+    return crc32(
+        f"{card.rank}{card.suit}{card.center_key}{card.edition_key}{card.seal}{card.perma_bonus}{card.debuff}".encode()
+    )
+
+
 @dataclass(slots=True)
 class RawObservation:
     tokens: np.ndarray  # (MAX_SEQ_LEN, TOKEN_DIM), int16
@@ -263,6 +273,7 @@ class Tokenizer:
         scalars[5] = float(state.current_round.discards_left)
         scalars[6] = float(state.current_round.hand_size)
         scalars[7] = float(self._sub_phase_id(sub_phase))
+        visible = visible_state(state)
         blind_target = float(self._blind_target(state))
         round_score_f = max(float(round_score), 0.0) if sub_phase == SubPhase.CHOOSE_ACTION else 0.0
         score_remaining = max(blind_target - round_score_f, 0.0)
@@ -280,7 +291,7 @@ class Tokenizer:
         scalars[11] = min(max(float(clear_probability), 0.0), 1.0)
         scalars[12] = min(max(float(immediate_death_probability), 0.0), 1.0)
         strategy_probabilities = strategy_probability_features(
-            state,
+            visible,
             sub_phase,
             clear_probability=float(clear_probability),
         )
@@ -295,6 +306,8 @@ class Tokenizer:
         scalars[ORDER_DOLLARS_SCALAR_INDEX] = sign_log(float(order_dollars_gained))
         scalars[DECK_SCALAR_INDEX] = float(DECK_TO_ID.get(state.deck_key, 0))
         scalars[STAKE_SCALAR_INDEX] = float(state.stake)
+        for i, val in enumerate(upcoming_features(state, sub_phase, round_score_f, history)):
+            scalars[UPCOMING_SCALAR_START + i] = val
 
         # Expose costs and opportunity costs, not a handcrafted reroll policy.
         # Interest is the engine's current cash-only entitlement; future Joker
@@ -318,7 +331,8 @@ class Tokenizer:
 
         pos = DECK_START
         hand_cards = state.hand_cards
-        draw_pile = state.draw_pile
+        # The player knows which cards are left, not their order. A fixed shuffle keeps rows mixed as in training.
+        draw_pile = sorted(state.draw_pile, key=_card_identity_hash)
         discard_pile = state.discard_pile
         card_idx = 0
         # v20: this round's Joker targets, per card (col 12 bitmask; only for owned Jokers):
@@ -335,20 +349,17 @@ class Tokenizer:
                 if card_idx >= DECK_MAX:
                     break
                 p = pos + card_idx
-                if card.face_down:
-                    tokens[p, 0] = 0
-                    tokens[p, 1] = 0
-                else:
+                if not card.face_down:
                     tokens[p, 0] = _rank_to_id.get(card.rank, 0)
                     tokens[p, 1] = _suit_to_id.get(card.suit, 0)
-                tokens[p, 2] = _enh_to_id.get(card.center_key, 0)
-                tokens[p, 3] = _edition_to_id.get(card.edition_key or "", 0)
-                tokens[p, 4] = _seal_to_id.get(card.seal or "", 0)
+                    tokens[p, 2] = _enh_to_id.get(card.center_key, 0)
+                    tokens[p, 3] = _edition_to_id.get(card.edition_key or "", 0)
+                    tokens[p, 4] = _seal_to_id.get(card.seal or "", 0)
+                    tokens[p, 6] = card.debuff
+                    tokens[p, 8] = min(card.perma_bonus // 5, 31)
                 # deck token cols: 5=location, 11=hand_slot
                 tokens[p, 5] = loc
-                tokens[p, 6] = card.debuff
                 tokens[p, 7] = card.face_down
-                tokens[p, 8] = min(card.perma_bonus // 5, 31)
                 tokens[p, 10] = card.forced_selection
                 tokens[p, 11] = ci if loc == 0 else 0
                 if any_target and not card.face_down:
@@ -376,7 +387,10 @@ class Tokenizer:
             attn_mask[pos + i] = 1
 
         pos = CONSUMABLE_START
-        for i, cons in enumerate(state.consumables[:CONSUMABLE_MAX]):
+        shown_consumables = list(state.consumables)
+        if (pending := pending_pack_consumable(state)) is not None:
+            shown_consumables.append(pending[1])  # its hand targets are chosen through this slot
+        for i, cons in enumerate(shown_consumables[:CONSUMABLE_MAX]):
             self._encode_consumable(tokens, pos + i, cons, i)
             token_types[pos + i] = TokenType.CONSUMABLE
             attn_mask[pos + i] = 1
@@ -385,7 +399,10 @@ class Tokenizer:
             pos = SHOP_START
             shop_items = self._gather_shop_items(state)
             for i, item in enumerate(shop_items[:SHOP_MAX]):
-                self._encode_shop_item(tokens, pos + i, item, i)
+                if state.data.centers.get(item.center_key, {}).get("set") in ("Default", "Enhanced"):
+                    self._encode_pack_card(tokens, pos + i, item, i, state)
+                else:
+                    self._encode_shop_item(tokens, pos + i, item, i)
                 token_types[pos + i] = TokenType.SHOP
                 attn_mask[pos + i] = 1
 
@@ -413,17 +430,17 @@ class Tokenizer:
             attn_mask[pos + i] = 1
 
         if sub_phase == SubPhase.CHOOSE_ACTION:
-            structural_plays, _ = generate_hand_candidates(state)
+            structural_plays, _ = generate_hand_candidates(visible)
             # Play candidates carry what the engine says they bank, measured
             # against the chips still needed, and are listed best first (v16).
             # The generator's own estimate only proposes hands by structure.
-            scored_plays = exact_play_candidates(state, structural_plays, MAX_PLAY_CANDIDATES)
+            scored_plays = exact_play_candidates(visible, structural_plays, MAX_PLAY_CANDIDATES)
             play_candidates = [candidate for candidate, _ in scored_plays]
             play_scores = [score for _, score in scored_plays]
             # Discard intents (v18): a suit, rank group, Straight window, kept
             # play or Purple seals, with the cards in the order they leave the
             # hand. The policy picks an intent and how many of its cards go.
-            intents = discard_intents(state, play_candidates)[:MAX_DISCARD_CANDIDATES]
+            intents = discard_intents(visible, play_candidates)[:MAX_DISCARD_CANDIDATES]
             all_candidates = play_candidates + [candidate for candidate, _, _ in intents]
             no_plan = (0, (0.0,) * 5)
             chips_needed = max(blind_target - round_score_f, 1.0)
@@ -636,6 +653,7 @@ class Tokenizer:
             center = state.data.centers.get(card.center_key, {})
             if center.get("set") in ("Default", "Enhanced"):
                 item_type = 5
+                tokens[pos, 11] = self.vocab.enhancement_to_id.get(card.center_key, 0)
         tokens[pos, 0] = item_id
         tokens[pos, 1] = item_type
         tokens[pos, 2] = min(card.cost, 255)

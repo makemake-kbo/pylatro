@@ -58,6 +58,27 @@ class TransformerBackbone(nn.Module):
         Returns:
             (batch, seq_len, d_model)
         """
+        used = None if padding_mask is None else self._used_positions(padding_mask)
+        if used is None:
+            return self._encode(x, padding_mask)
+        out = self._encode(x.index_select(1, used), padding_mask.index_select(1, used))
+        return x.new_zeros(x.shape, dtype=out.dtype).index_copy(1, used, out)
+
+    def _encode(self, x: torch.Tensor, padding_mask: torch.Tensor | None) -> torch.Tensor:
         for layer in self.layers:
             x = layer(x, key_padding_mask=padding_mask)
         return self.final_norm(x)
+
+    @staticmethod
+    def _used_positions(padding_mask: torch.Tensor) -> torch.Tensor | None:
+        """Positions some row uses, padded to a multiple of 8, or None when dropping the rest saves nothing.
+
+        Padding is never attended to, so leaving out positions that are padding in every row changes no other
+        output. The rounding keeps the number of distinct shapes small for GPU kernels.
+        """
+        empty = padding_mask.all(dim=0).cpu()
+        keep = -(-int((~empty).sum()) // 8) * 8
+        if keep >= empty.numel():
+            return None
+        order = torch.argsort(empty.to(torch.uint8), stable=True)[:keep]
+        return order.sort().values.to(padding_mask.device)

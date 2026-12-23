@@ -41,6 +41,8 @@ from .constants import (
     SHOP_START,
     STAKE_EMBEDDING_SIZE,
     STAKE_SCALAR_INDEX,
+    UPCOMING_SCALAR_DIM,
+    UPCOMING_SCALAR_START,
     VOUCHER_MAX,
     VOUCHER_START,
     WIN_ANTE_SCALAR_INDEX,
@@ -104,6 +106,9 @@ class MetaEmbedding(nn.Module):
         # shared by the transformer/value path and every policy head.
         self.strategy_proj = nn.Linear(9, d_model, bias=False)
         nn.init.zeros_(self.strategy_proj.weight)
+        # v21: next blind and Boss targets against recent scores; zero so older actors start unchanged.
+        self.upcoming_proj = nn.Linear(UPCOMING_SCALAR_DIM, d_model, bias=False)
+        nn.init.zeros_(self.upcoming_proj.weight)
         self.hands_proj = nn.Linear(1, d_model)
         self.discards_proj = nn.Linear(1, d_model)
         self.handsize_proj = nn.Linear(1, d_model)
@@ -163,6 +168,7 @@ class MetaEmbedding(nn.Module):
             + self.risk_proj(risk_context)
             + self.strategy_proj(strategy_context)
             + self.harness_order_proj(harness_order_context)
+            + self.upcoming_proj(scalars[:, UPCOMING_SCALAR_START : UPCOMING_SCALAR_START + UPCOMING_SCALAR_DIM])
         )
         out[:, 5] = self.hands_proj(scalars[:, 4:5] / 4.0)
         out[:, 6] = self.discards_proj(scalars[:, 5:6] / 4.0)
@@ -334,6 +340,9 @@ class ShopEmbedding(nn.Module):
         nn.init.zeros_(self.perishable_emb.weight)
         nn.init.zeros_(self.rental_emb.weight)
         nn.init.zeros_(self.rank_emb.weight)
+        # v21: enhancement of an offered playing card.
+        self.enhancement_emb = nn.Embedding(vocab.enhancement_vocab_size, d_model)
+        nn.init.zeros_(self.enhancement_emb.weight)
         nn.init.zeros_(self.suit_emb.weight)
 
     def _item_identity(self, item_ids: torch.Tensor, item_types: torch.Tensor) -> torch.Tensor:
@@ -367,6 +376,7 @@ class ShopEmbedding(nn.Module):
             + self.rental_emb(rental)
             + self.rank_emb(rank)
             + self.suit_emb(suit)
+            + self.enhancement_emb(tokens[:, :, 11].clamp(0, self.enhancement_emb.num_embeddings - 1))
         )
 
 

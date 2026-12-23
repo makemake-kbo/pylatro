@@ -9,6 +9,7 @@ import pytest
 
 from pylatro import add_consumable, add_joker, load_game_data
 from pylatro_agent.env import BalatroEnv
+from pylatro_agent.heuristic import HeuristicAgent
 from pylatro_agent.reward import RewardConfig
 from pylatro_agent.training.fast_runner import FastRunner
 from pylatro_cli.controller import GameController, GamePhase
@@ -89,6 +90,10 @@ def test_failed_training_seed_now_returns_a_complete_loss(data):
         for step, action in enumerate(fixture["actions"]):
             assert obs["action_mask"][action] and runner.compute_mask()[action]
             obs, returned_reward, terminated, truncated, info = env.step(action)
+            if env.state.pack is not None and env.state.pack.pending_claim is not None:
+                # The recording claims in one step with the engine's targets; the env asks for them separately.
+                targets = HeuristicAgent().select_action(env.state, env._sub_phase, obs["action_mask"], round_score=0)
+                obs, returned_reward, terminated, truncated, info = env.step(targets)
             runner.step(action)
             assert not truncated
             assert returned_reward == 0

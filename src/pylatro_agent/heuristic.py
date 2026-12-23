@@ -3749,7 +3749,24 @@ class HeuristicAgent:
             return ActionRange.SHOP_LEAVE
         return self._random_valid(mask)
 
+    def _pending_pack_targets(self, state: RunState) -> int:
+        """The engine rule's cards for a claimed pack consumable, as a consumable-slot action."""
+        from pylatro.shop import legal_pack_consumable_targets, pack_consumable_use_targets
+
+        from .action import ActionType, encode_action
+        from .subset_actions import consumable_subset_index
+
+        card = state.pack.cards[state.pack.pending_claim]
+        targets = pack_consumable_use_targets(
+            state, card.center_key, edition=card.edition
+        ) or legal_pack_consumable_targets(state, card.center_key, edition=card.edition)
+        return int(encode_action(
+            ActionType.USE_CONSUMABLE_HAND_SUBSET, len(state.consumables), consumable_subset_index(targets[0])
+        ))
+
     def _booster_pack(self, state: RunState, mask: np.ndarray) -> int:
+        if state.pack is not None and state.pack.pending_claim is not None:
+            return self._pending_pack_targets(state)
         if self._shop_policy in {"search", "rollout"}:
             searched = self._get_shop_search().select_pack(state, mask, self)
             if searched is not None:

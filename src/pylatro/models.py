@@ -210,6 +210,8 @@ class PackState(_FastStateCopy):
     cards: list[ShopCard] = field(default_factory=list)
     source_slot: int | None = None
     hand_drawn: bool = False
+    # A claimed consumable (index into cards) that still waits for the player to pick its hand cards.
+    pending_claim: int | None = None
 
 
 @dataclass(slots=True)

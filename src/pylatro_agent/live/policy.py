@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
@@ -19,7 +19,7 @@ from pylatro_agent.constants import (
 )
 from pylatro_agent.heuristic import HeuristicAgent
 from pylatro_agent.history import PendingPlay, PlayHistoryTracker, blind_history_key
-from pylatro_agent.masks import compute_action_mask
+from pylatro_agent.masks import claim_needs_hand_targets, compute_action_mask
 from pylatro_agent.subset_actions import subset_indices
 from pylatro_agent.tokenizer import Tokenizer
 from pylatro_agent.vocab import build_vocab
@@ -299,6 +299,21 @@ class LivePolicyRunner:
         center = live.state.data.centers[pack_card.center_key]
         if not center.get("consumeable"):
             return {}
+
+        if claim_needs_hand_targets(live.state, pack_index):
+            # Same two-step claim as BalatroEnv: the card is shown in the first free consumable slot.
+            target_state = deepcopy(live.state)
+            target_state.pack.pending_claim = pack_index
+            target_live = replace(
+                live, state=target_state, consumable_ids=[*live.consumable_ids, live.pack_ids[pack_index]]
+            )
+            target_mask = compute_action_mask(target_state, SubPhase.BOOSTER_PACK)
+            if not target_mask.any():
+                raise ProtocolError(f"pack consumable {pack_card.center_key!r} has no legal target")
+            target_selection = self.policy.select(target_live, self.tokenizer, target_mask, self.history)
+            if not target_mask[target_selection.action_id]:
+                raise ProtocolError("policy selected an illegal booster target")
+            return semantic_targets(decode_action(target_selection.action_id), target_live)
 
         target_state = deepcopy(live.state)
         target_state.pack = None

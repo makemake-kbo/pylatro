@@ -49,6 +49,23 @@ PADDED_CORES = 3
 MAX_PLAY_SIZE = 5
 
 
+def visible_state(state: RunState) -> RunState:
+    """``state`` as the player sees it: face-down hand cards are blanks that score nothing.
+
+    A blank is a debuffed Stone Card: no rank, no suit, no chips. Scores computed on this state are still what
+    a play is certain to bank from the cards that can be seen.
+    """
+    if not any(card.face_down for card in state.hand_cards):
+        return state
+    view = copy_for_scoring(state)
+    for card in view.hand_cards:
+        if card.face_down:
+            card.rank, card.suit, card.center_key = "2", "Spades", "m_stone"
+            card.edition_key = card.seal = None
+            card.perma_bonus, card.debuff = 0, True
+    return view
+
+
 def neutral_play_scores(state: RunState, plays: Iterable[tuple[int, ...]]) -> list[int]:
     """Chips each play in ``plays`` (hand-card indices) is certain to bank right now."""
     plays = [tuple(indices) for indices in plays]

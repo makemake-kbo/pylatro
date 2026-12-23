@@ -55,7 +55,7 @@ from .diagnostics import (
 from .heuristic import HeuristicAgent
 from .history import PlayHistoryTracker, blind_history_key
 from .joker_layout import NO_ORDER_DECISION, OrderDecision, OrderObjective, apply_best_joker_order
-from .masks import compute_action_mask
+from .masks import claim_needs_hand_targets, compute_action_mask
 from .reward import (
     DEFAULT_REWARD_CONFIG,
     RewardConfig,
@@ -768,6 +768,12 @@ class BalatroEnv(gymnasium.Env):
             self._sub_phase = _phase_to_sub_phase(ctrl.phase, self._sub_phase)
             return result
 
+        elif at == ActionType.USE_CONSUMABLE_HAND_SUBSET and state.pack is not None and (
+            state.pack.pending_claim is not None
+        ):
+            index, state.pack.pending_claim = state.pack.pending_claim, None
+            return self._claim_pack(index, hand_targets=tuple(consumable_subset_indices(decoded.detail)))
+
         elif at == ActionType.USE_CONSUMABLE_HAND_SUBSET:
             hand_targets = consumable_subset_indices(decoded.detail)
             result = ctrl.use_consumable_on(decoded.index, hand_targets=hand_targets, joker_targets=())
@@ -815,15 +821,23 @@ class BalatroEnv(gymnasium.Env):
             self._sub_phase = SubPhase.BLIND_SELECT
 
         elif at == ActionType.PACK_CLAIM:
-            result = ctrl.claim_from_pack(decoded.index)
-            if state.pack is None or state.pack.choices_remaining <= 0:
-                ctrl.close_current_pack(skipped=False)
-                self._sub_phase = SubPhase.SHOP
-            return result
+            if claim_needs_hand_targets(state, decoded.index):
+                # The policy picks the cards next, with its hand-target head.
+                state.pack.pending_claim = decoded.index
+                return None
+            return self._claim_pack(decoded.index)
 
         elif at == ActionType.PACK_SKIP:
             ctrl.close_current_pack(skipped=True)
             self._sub_phase = SubPhase.SHOP
+
+    def _claim_pack(self, index: int, hand_targets: tuple[int, ...] | None = None) -> Any:
+        ctrl = self._controller
+        result = ctrl.claim_from_pack(index, hand_targets=hand_targets)
+        if ctrl.state.pack is None or ctrl.state.pack.choices_remaining <= 0:
+            ctrl.close_current_pack(skipped=False)
+            self._sub_phase = SubPhase.SHOP
+        return result
 
     def _build_obs(self, state_info: dict | None = None) -> RawObservation:
         state = self._controller.state

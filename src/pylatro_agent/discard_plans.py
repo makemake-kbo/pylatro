@@ -122,7 +122,11 @@ def discard_intents(
     forced = [i for i, card in enumerate(hand) if card.forced_selection]
     if len(forced) > MAX_DISCARD_SIZE:
         return []
-    keep_scores = _card_keep_scores(state, state.hand_cards)
+    # An unseen card is worth an average rank; seen cards are compared only with each other.
+    seen = [i for i, card in enumerate(state.hand_cards) if not card.face_down]
+    keep_scores = [0.73] * len(state.hand_cards)
+    for i, score in zip(seen, _card_keep_scores(state, [state.hand_cards[i] for i in seen]), strict=True):
+        keep_scores[i] = score
     pile = len(state.draw_pile)
 
     def order(kept: frozenset[int], lead: Sequence[int] = ()) -> tuple[int, ...]:

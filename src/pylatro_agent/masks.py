@@ -170,6 +170,50 @@ def _shop_consumable_allowed(center: dict) -> bool:
     }
 
 
+def _hand_target_limits(center: dict) -> tuple[int, int] | None:
+    """Fewest and most hand cards a consumable targets, or None when it targets none."""
+    limits = HAND_TARGET_CONSUMABLE_LIMITS.get(center.get("name", ""))
+    config = center.get("config") or {}
+    if limits is None and config.get("max_highlighted") is not None:
+        limits = int(config.get("min_highlighted", 1) or 1), int(config["max_highlighted"])
+    return None if limits is None else (limits[0], min(limits[1], MAX_CONSUMABLE_HAND_TARGETS))
+
+
+def _mask_hand_targets(mask: np.ndarray, state: RunState, slot: int, cons, limits: tuple[int, int]) -> None:
+    """Enable the legal hand-card targets of ``cons`` in consumable slot ``slot``."""
+    start = int(ActionRange.CONSUMABLE_FLAT_START) + slot * CONSUMABLE_ACTIONS_PER_SLOT + CONSUMABLE_HAND_SUBSET_OFFSET
+    hand_size = min(len(state.hand_cards), MAX_HAND_SIZE)
+    for subset_idx in np.where(legal_consumable_subset_mask(hand_size, *limits))[0]:
+        if can_use_consumable(
+            state, cons, hand_targets=consumable_subset_indices(int(subset_idx)), joker_targets=()
+        ):
+            mask[start + int(subset_idx)] = 1
+
+
+def claim_needs_hand_targets(state: RunState, index: int) -> bool:
+    """Whether claiming pack card ``index`` is followed by a choice of hand cards.
+
+    The claimed card borrows the first free consumable slot for that choice. With every slot of the action
+    space taken there is nowhere to show it, and the engine's own rule picks the targets.
+    """
+    center = state.data.centers.get(state.pack.cards[index].center_key, {})
+    return bool(
+        center.get("consumeable")
+        and _hand_target_limits(center) is not None
+        and len(state.consumables) < MAX_CONSUMABLE_SLOTS
+    )
+
+
+def pending_pack_consumable(state: RunState):
+    """(slot, consumable) shown while a claimed pack consumable waits for its hand cards, else None."""
+    if state.pack is None or state.pack.pending_claim is None:
+        return None
+    from pylatro.instances import create_consumable_instance
+
+    card = state.pack.cards[state.pack.pending_claim]
+    return len(state.consumables), create_consumable_instance(state, card.center_key, edition=card.edition)
+
+
 def _mask_consumable_flat(mask: np.ndarray, state: RunState, in_shop: bool = False) -> None:
     """Enable atomic consumable actions for every usable slot.
 
@@ -178,7 +222,6 @@ def _mask_consumable_flat(mask: np.ndarray, state: RunState, in_shop: bool = Fal
     """
     base = int(ActionRange.CONSUMABLE_FLAT_START)
     num_jokers = min(len(state.jokers), MAX_JOKER_SLOTS)
-    hand_size = min(len(state.hand_cards), MAX_HAND_SIZE)
 
     for slot in range(min(len(state.consumables), MAX_CONSUMABLE_SLOTS)):
         cons = state.consumables[slot]
@@ -199,18 +242,7 @@ def _mask_consumable_flat(mask: np.ndarray, state: RunState, in_shop: bool = Fal
             continue
 
         if max_highlighted is not None or fallback_hand_limits is not None:
-            if fallback_hand_limits is not None:
-                min_size, max_size = fallback_hand_limits
-            else:
-                min_size = int(config.get("min_highlighted", 1) or 1)
-                max_size = int(max_highlighted)
-            max_size = min(max_size, MAX_CONSUMABLE_HAND_TARGETS)
-            subset_mask = legal_consumable_subset_mask(hand_size, min_size, max_size)
-            start = slot_base + CONSUMABLE_HAND_SUBSET_OFFSET
-            for subset_idx in np.where(subset_mask)[0]:
-                hand_targets = consumable_subset_indices(int(subset_idx))
-                if can_use_consumable(state, cons, hand_targets=hand_targets, joker_targets=()):
-                    mask[start + int(subset_idx)] = 1
+            _mask_hand_targets(mask, state, slot, cons, _hand_target_limits(center))
 
         if needs_joker_target:
             start = slot_base + CONSUMABLE_JOKER_OFFSET
@@ -262,6 +294,10 @@ def _mask_shop(mask: np.ndarray, state: RunState) -> None:
 def _mask_booster_pack(mask: np.ndarray, state: RunState) -> None:
     AR = ActionRange
     pack = state.pack
+    if (pending := pending_pack_consumable(state)) is not None:
+        slot, cons = pending
+        _mask_hand_targets(mask, state, slot, cons, _hand_target_limits(state.data.centers[cons.center_key]))
+        return
     for index, joker in enumerate(state.jokers[:MAX_JOKER_SLOTS]):
         if not joker.eternal:
             mask[AR.SHOP_SELL_JOKER_START + index] = 1

@@ -65,3 +65,14 @@ stake/reward fix (the commit "Fix stake tiers and Red Stake rewards").
 
 `v22/eval_ckpt.sh CHECKPOINT NAME` plays the six-deck development panel (greedy) and pairs it with `REF`.
 It pauses any running `ppo_run.py`. The six decks reuse the same seeds, so its z is about 6-10% too large.
+
+### v29 (tokenizer v21, larger PPO updates)
+
+Needs the commit that adds this section or later; recompile Cython first.
+
+```
+python ablations/v29/eval_panel.py ablations/v25/run_a/checkpoints/ppo_update200.pt u200_before --src <checkout of 884036a, compiled>
+python ablations/v29/convert.py ablations/v25/run_a/checkpoints/ppo_update200.pt ablations/v29/u200_v21.pt
+python ablations/v29/eval_panel.py ablations/v29/u200_v21.pt u200_v21 --ref u200_before
+python ablations/v29/ppo_run.py ablations/v29/run_b --hours 4.5
+```

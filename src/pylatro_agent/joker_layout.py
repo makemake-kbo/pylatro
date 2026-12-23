@@ -124,10 +124,18 @@ def order_candidates(state: RunState, count: int) -> list[tuple[int, ...]]:
         if not joker.debuff and joker.center_key in copy_keys
     ]
     noncopies = [index for index in current if index not in active_copies]
-    canonical_noncopies = sorted(
-        noncopies,
-        key=lambda index: agent._is_xmult_joker(state, state.jokers[index]),
-    )
+    # Baseball Card multiplies at each Uncommon Joker's position, so those go after the additive
+    # Jokers: x1.5 then applies to all of the additive Mult.
+    baseball = any(joker.center_key == "j_baseball" and not joker.debuff for joker in state.jokers[:count])
+
+    def position(index: int) -> int:
+        joker = state.jokers[index]
+        if agent._is_xmult_joker(state, joker):
+            return 2
+        uncommon = state.data.centers.get(joker.center_key, {}).get("rarity") == 2
+        return 1 if baseball and uncommon else 0
+
+    canonical_noncopies = sorted(noncopies, key=position)
 
     candidates = [current]
     seen = {current}

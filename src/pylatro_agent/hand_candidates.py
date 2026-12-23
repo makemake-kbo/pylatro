@@ -472,10 +472,10 @@ def _blind_target(state: RunState) -> int:
     blind = state.round_resets.blind
     if blind is None:
         return 0
-    from pylatro import get_blind_amount
+    from pylatro import get_blind_amount, stake_scaling
     from pylatro.blind import blind_multiplier
 
-    base = get_blind_amount(state.round_resets.ante, min(state.stake, 3))
+    base = get_blind_amount(state.round_resets.ante, stake_scaling(state.stake))
     return math.floor(base * blind_multiplier(state, blind))
 
 

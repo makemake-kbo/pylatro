@@ -566,13 +566,13 @@ def _mask_consumable_flat(m, state, AR, in_shop=False):
 
 @cython.locals(ante=cython.int, scaling=cython.int, base=cython.int)
 def _blind_target(state):
-    from pylatro import get_blind_amount
+    from pylatro import get_blind_amount, stake_scaling
 
     blind = state.round_resets.blind
     if blind is None:
         return 0
     ante = state.round_resets.ante
-    scaling = min(state.stake, 3)
+    scaling = stake_scaling(state.stake)
     base = get_blind_amount(ante, scaling)
     mult = blind_multiplier(state, blind)
     return int(base * mult)

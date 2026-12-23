@@ -140,7 +140,7 @@ class GameController:
         if blind is None:
             return 0
         ante = self.state.round_resets.ante
-        scaling = self.state.stake if self.state.stake <= 3 else 3
+        scaling = pylatro.stake_scaling(self.state.stake)
         base = pylatro.get_blind_amount(ante, scaling)
         mult = blind_multiplier(self.state, blind)
         return floor(base * mult)

@@ -1,4 +1,4 @@
-from .blind import cash_out, get_blind_amount, reroll_boss, select_blind, skip_blind
+from .blind import cash_out, get_blind_amount, reroll_boss, select_blind, skip_blind, stake_scaling
 from .consumables import UseConsumableResult, can_use_consumable, use_consumable
 from .data import GameData, load_game_data
 from .flow import DiscardResult, PlayResult, discard_cards, draw_to_hand, play_cards, start_blind
@@ -62,6 +62,7 @@ __all__ = [
     "redeem_voucher",
     "refresh_shop",
     "reroll_boss",
+    "stake_scaling",
     "reroll_shop",
     "resolve_after_hand",
     "resolve_blue_seals",

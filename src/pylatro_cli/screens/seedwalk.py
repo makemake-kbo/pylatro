@@ -20,7 +20,7 @@ from textual.reactive import reactive
 from textual.screen import Screen
 from textual.widgets import Button, Input, Label, Static
 
-from pylatro import get_blind_amount
+from pylatro import get_blind_amount, stake_scaling
 from pylatro.seedsearch import SpecError
 
 from ..joker_order import move_owned_joker
@@ -194,7 +194,7 @@ class SeedWalkBlindScreen(_WalkScreen):
         blind_key = resets.blind_choices.get(blind_type, "bl_small")
         blind_data = state.data.blinds.get(blind_key, {})
         ante = resets.ante
-        scaling = min(state.stake, 3)
+        scaling = stake_scaling(state.stake)
         chip_target = floor(get_blind_amount(ante, scaling) * blind_data.get("mult", 1))
         reward = {"Small": 3, "Big": 4, "Boss": 5}.get(blind_type, 3) + ante - 1
         tag_key = resets.blind_tags.get(blind_type, "")

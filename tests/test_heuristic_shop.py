@@ -7,6 +7,7 @@ from pylatro import (
     get_blind_amount,
     load_game_data,
     select_blind,
+    stake_scaling,
     start_blind,
 )
 from pylatro.models import PackState, PlayingCard, ShopCard
@@ -484,7 +485,7 @@ def test_shop_target_ignores_defeated_boss_multiplier() -> None:
     state.blind_on_deck = "Small"
     state.round_resets.blind = data.blinds["bl_final_vessel"]
     state.round_resets.blind_choices["Boss"] = "bl_flint"
-    base = get_blind_amount(state.round_resets.ante, min(state.stake, 3))
+    base = get_blind_amount(state.round_resets.ante, stake_scaling(state.stake))
 
     assert HeuristicAgent()._near_term_shop_target(state) == base * data.blinds["bl_flint"]["mult"]
 

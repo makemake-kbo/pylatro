@@ -3,7 +3,7 @@
 import math
 from copy import deepcopy
 
-from pylatro import get_blind_amount
+from pylatro import get_blind_amount, stake_scaling
 from pylatro.rng import PseudorandomState
 
 from .constants import ActionRange, SubPhase
@@ -72,7 +72,7 @@ class ShopRollout(ShopSearch):
             # Choose discards for the real scoring requirement. Giving the
             # policy an unreachable target burns every discard even when
             # Banner/Green Joker can already win, undervaluing those builds.
-            base = get_blind_amount(state.round_resets.ante, min(state.stake, 3))
+            base = get_blind_amount(state.round_resets.ante, stake_scaling(state.stake))
             if boss:
                 real_target = base * state.data.blinds[state.round_resets.blind_choices["Boss"]].get("mult", 2)
             else:

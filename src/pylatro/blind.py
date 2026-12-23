@@ -22,6 +22,11 @@ def blind_multiplier(state: RunState, blind: dict | None = None) -> float:
     return mult
 
 
+def stake_scaling(stake: int) -> int:
+    """Blind-requirement tier for a stake: White/Red 1, Green/Black/Blue 2, Purple and up 3."""
+    return 1 if stake < 3 else 2 if stake < 6 else 3
+
+
 def get_blind_amount(ante: int, scaling: int | None = None) -> int | float:
     """Base chip requirement for the Small Blind of a given ante.
 

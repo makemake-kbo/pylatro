@@ -11,7 +11,7 @@ from textual.reactive import reactive
 from textual.screen import Screen
 from textual.widgets import Static
 
-from pylatro import get_blind_amount
+from pylatro import get_blind_amount, stake_scaling
 
 from ..widgets.blind_panel import BlindPanel
 
@@ -81,7 +81,7 @@ class BlindSelectScreen(Screen):
 
         # Compute target
         ante = resets.ante
-        scaling = min(state.stake, 3)
+        scaling = stake_scaling(state.stake)
         base = get_blind_amount(ante, scaling)
         mult = blind_data.get("mult", 1)
         chip_target = floor(base * mult)

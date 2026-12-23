@@ -12,7 +12,7 @@ import os
 from copy import deepcopy
 from hashlib import blake2b
 
-from pylatro import get_blind_amount, get_poker_hand_info
+from pylatro import get_blind_amount, get_poker_hand_info, stake_scaling
 from pylatro.blind import can_reroll_boss
 from pylatro.consumables import use_consumable
 from pylatro.flow import _debuff_card, _sort_hand
@@ -157,7 +157,7 @@ class ShopSearch:
             blind_on_deck = state.blind_on_deck
         blind_key = state.round_resets.blind_choices.get(blind_on_deck or "", "")
         blind = state.data.blinds.get(blind_key, state.round_resets.blind or {})
-        target = int(get_blind_amount(state.round_resets.ante, min(state.stake, 3)) * blind.get("mult", 1))
+        target = int(get_blind_amount(state.round_resets.ante, stake_scaling(state.stake)) * blind.get("mult", 1))
         if blind_on_deck == "Boss" and any(
             j.center_key == "j_chicot" or (j.center_key == "j_luchador" and not j.eternal)
             for j in state.jokers
@@ -384,7 +384,7 @@ class ShopSearch:
         if boss_ratio >= 1.15:
             return False
         ordinary_score, _ = self.output(state, agent)
-        ordinary_target = 2 * get_blind_amount(state.round_resets.ante, min(state.stake, 3))
+        ordinary_target = 2 * get_blind_amount(state.round_resets.ante, stake_scaling(state.stake))
         ordinary_ratio = ordinary_score * self.round_hands(state) / max(1, ordinary_target)
         return boss_ratio < ordinary_ratio * 0.9
 

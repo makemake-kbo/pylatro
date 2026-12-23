@@ -15,7 +15,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from pylatro import get_blind_amount
+from pylatro import get_blind_amount, stake_scaling
 from pylatro.runtime import consumable_limit, joker_limit
 
 from .build_value import BuildValueEstimate, estimate_build_value
@@ -316,7 +316,7 @@ def _upcoming_blind_target(state: RunState) -> int:
     blind_type = state.blind_on_deck or "Small"
     blind_key = state.round_resets.blind_choices.get(blind_type, "")
     blind = state.data.blinds.get(blind_key, {}) if blind_key else (state.round_resets.blind or {})
-    base = get_blind_amount(state.round_resets.ante, min(state.stake, 3))
+    base = get_blind_amount(state.round_resets.ante, stake_scaling(state.stake))
     return int(float(base) * blind_multiplier(state, blind))
 
 

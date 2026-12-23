@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from pylatro import get_blind_amount, load_game_data
+from pylatro import get_blind_amount, load_game_data, stake_scaling
 from pylatro.models import (
     ConsumableInstance,
     JokerInstance,
@@ -155,7 +155,7 @@ class SnapshotAdapter:
             # existing scalar slot receives the exact live value.
             if live_chips > 0:
                 base_chips = get_blind_amount(
-                    state.round_resets.ante, min(state.stake, 3)
+                    state.round_resets.ante, stake_scaling(state.stake)
                 )
                 if base_chips > 0:
                     canonical["mult"] = live_chips / base_chips

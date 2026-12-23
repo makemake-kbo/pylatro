@@ -535,11 +535,9 @@ def apply_end_of_round(state: RunState) -> dict[str, int | bool]:
     # Round-end decay finishes before expiry disables cash-out/passive bonuses.
     sync_all_jokers(state)
     blind = state.round_resets.blind or {}
-    blind_type = None
-    for bt in ("Small", "Big", "Boss"):
-        if state.round_resets.blind_states.get(bt) == "Defeated":
-            blind_type = bt
-            break
+    # The blind this round was played against. (The first "Defeated" entry of blind_states is not it:
+    # the Small Blind stays Defeated for the rest of the Ante, so Red Stake withheld every reward.)
+    blind_type = "Boss" if is_boss else {"bl_small": "Small", "bl_big": "Big"}.get(str(blind.get("key", "")))
 
     no_reward_blinds = state.modifiers.get("no_blind_reward", {})
     if not isinstance(no_reward_blinds, dict):

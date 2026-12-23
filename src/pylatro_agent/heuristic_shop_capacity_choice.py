@@ -2,7 +2,7 @@
 
 import math
 
-from pylatro import get_blind_amount
+from pylatro import get_blind_amount, stake_scaling
 
 from .constants import ActionRange, SubPhase
 from .heuristic_shop_choice_rollout import prepare_trial
@@ -13,7 +13,7 @@ def trial_capacity(state, sample):
     runner = prepare_trial(state, sample)
     trial = runner.state
     key = trial.round_resets.blind_choices[trial.blind_on_deck]
-    raw_target = get_blind_amount(trial.round_resets.ante, min(trial.stake, 3)) * trial.data.blinds[key].get('mult', 1)
+    raw_target = get_blind_amount(trial.round_resets.ante, stake_scaling(trial.stake)) * trial.data.blinds[key].get('mult', 1)
     runner._ctrl.blind_target = lambda: _CAPACITY_TARGET
     runner.step(ActionRange.BLIND_PLAY)
     oracle = _CapacityAgent(raw_target)

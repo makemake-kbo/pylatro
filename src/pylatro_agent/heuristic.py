@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from pylatro import can_use_consumable, get_blind_amount, get_poker_hand_info
+from pylatro import can_use_consumable, get_blind_amount, get_poker_hand_info, stake_scaling
 from pylatro.blind import blind_multiplier, can_reroll_boss
 from pylatro.flow import play_cards
 from pylatro.runtime import consumable_limit, joker_limit
@@ -503,7 +503,7 @@ class HeuristicAgent:
         if blind is None:
             return 0
         ante = state.round_resets.ante
-        scaling = min(state.stake, 3)
+        scaling = stake_scaling(state.stake)
         base = get_blind_amount(ante, scaling)
         mult = blind_multiplier(state, blind)
         return int(base * mult)
@@ -517,7 +517,7 @@ class HeuristicAgent:
         # upcoming target (especially disastrous for The Wall).
         boss_key = state.round_resets.blind_choices.get("Boss", "")
         boss = state.data.blinds.get(boss_key, {})
-        base = get_blind_amount(state.round_resets.ante, min(state.stake, 3))
+        base = get_blind_amount(state.round_resets.ante, stake_scaling(state.stake))
         target = max(target, int(base * boss.get("mult", 1)))
         return target
 

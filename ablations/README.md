@@ -87,3 +87,5 @@ Greedy wins on 4,800 unshared seeds (six decks, White stake):
 | v29 run_b update 27 | v21 | 3,677 (76.6%), +3.21 points over the row above, paired z +5.4 |
 
 v21 and v20 win counts are not comparable as playing strength: v20 used information a player does not have.
+
+Update 27 with the old rule choosing pack Tarot targets instead of the policy: 3,685 against 3,677 (paired z +0.5), so no measurable difference.

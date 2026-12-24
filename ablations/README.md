@@ -76,6 +76,9 @@ python ablations/v29/convert.py ablations/v25/run_a/checkpoints/ppo_update200.pt
 python ablations/v29/eval_panel.py ablations/v29/u200_v21.pt u200_v21 --ref u200_before
 python ablations/v29/ppo_run.py ablations/v29/run_b --hours 4    # 27 updates
 python ablations/v29/eval_panel.py ablations/v29/run_b/checkpoints/ppo_update27_last.pt run_b_last --ref u200_v21
+python ablations/v29/ppo_run.py ablations/v29/run_b --hours 4 \
+   --resume ablations/v29/run_b/checkpoints/ppo_update27_last.pt    # updates 28-53
+python ablations/v29/eval_panel.py ablations/v29/run_b/checkpoints/ppo_update53_last.pt run_b_last2 --ref run_b_last
 ```
 
 Greedy wins on 4,800 unshared seeds (six decks, White stake):
@@ -85,6 +88,7 @@ Greedy wins on 4,800 unshared seeds (six decks, White stake):
 | v25 u200 | v20: play suggestions and scores saw through face-down cards, tokens showed the draw order | 3,658 (76.2%) |
 | v25 u200 converted | v21 | 3,523 (73.4%) |
 | v29 run_b update 27 | v21 | 3,677 (76.6%), +3.21 points over the row above, paired z +5.4 |
+| v29 run_b update 53 | v21 | 3,750 (78.1%), +1.52 points over update 27, paired z +2.8 |
 
 v21 and v20 win counts are not comparable as playing strength: v20 used information a player does not have.
 

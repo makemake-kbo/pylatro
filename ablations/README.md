@@ -6,7 +6,7 @@ All commands run from the repo root. Compile the Cython modules first
 the `.py` sources, so recompile after every checkout. Runs on MPS are not bit-reproducible: expect a
 checkpoint of the same strength, not the same weights.
 
-## Lineage of the best checkpoint (v25 u200, 1799/2400 greedy wins on the confirmation panel)
+## Lineage of v25 u200, which v29 starts from (1799/2400 greedy wins on the confirmation panel)
 
 | Stage | Source commit | Output | sha256 (first 16) |
 |---|---|---|---|
@@ -74,5 +74,16 @@ Needs the commit that adds this section or later; recompile Cython first.
 python ablations/v29/eval_panel.py ablations/v25/run_a/checkpoints/ppo_update200.pt u200_before --src <checkout of 884036a, compiled>
 python ablations/v29/convert.py ablations/v25/run_a/checkpoints/ppo_update200.pt ablations/v29/u200_v21.pt
 python ablations/v29/eval_panel.py ablations/v29/u200_v21.pt u200_v21 --ref u200_before
-python ablations/v29/ppo_run.py ablations/v29/run_b --hours 4.5
+python ablations/v29/ppo_run.py ablations/v29/run_b --hours 4    # 27 updates
+python ablations/v29/eval_panel.py ablations/v29/run_b/checkpoints/ppo_update27_last.pt run_b_last --ref u200_v21
 ```
+
+Greedy wins on 4,800 unshared seeds (six decks, White stake):
+
+| Checkpoint | Environment | Wins |
+|---|---|---|
+| v25 u200 | v20: play suggestions and scores saw through face-down cards, tokens showed the draw order | 3,658 (76.2%) |
+| v25 u200 converted | v21 | 3,523 (73.4%) |
+| v29 run_b update 27 | v21 | 3,677 (76.6%), +3.21 points over the row above, paired z +5.4 |
+
+v21 and v20 win counts are not comparable as playing strength: v20 used information a player does not have.
